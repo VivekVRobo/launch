@@ -223,12 +223,21 @@ class LaunchService:
                 else:
                     self.__logger.warning('{} again, ignoring...'.format(base_msg))
 
-            with AsyncSafeSignalManager(this_loop) as manager:
-                # Setup signal handlers
-                manager.handle(signal.SIGINT, _on_signal)
-                manager.handle(signal.SIGTERM, _on_signal)
-                # Yield asyncio loop and current task.
-                yield this_loop, this_task
+            previous_sigint_handler = signal.getsignal(signal.SIGINT)
+            if previous_sigint_handler is signal.default_int_handler:
+                # Let AsyncSafeSignalManager receive SIGINT through its wakeup fd without
+                # also raising KeyboardInterrupt inside an arbitrary asyncio callback.
+                signal.signal(signal.SIGINT, lambda signum, frame: None)
+            try:
+                with AsyncSafeSignalManager(this_loop) as manager:
+                    # Setup signal handlers
+                    manager.handle(signal.SIGINT, _on_signal)
+                    manager.handle(signal.SIGTERM, _on_signal)
+                    # Yield asyncio loop and current task.
+                    yield this_loop, this_task
+            finally:
+                if previous_sigint_handler is signal.default_int_handler:
+                    signal.signal(signal.SIGINT, previous_sigint_handler)
         finally:
             # No matter what happens, unset the loop.
             with self.__loop_from_run_thread_lock:
