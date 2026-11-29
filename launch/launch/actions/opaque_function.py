@@ -45,6 +45,30 @@ class OpaqueFunction(Action):
             ...
 
     """
+    The function receives the current LaunchContext and may
+    return launch entities that are added to the description at runtime.
+
+    A minimal example is:
+
+    .. code-block:: python
+
+        from launch import LaunchDescription
+        from launch.actions import OpaqueFunction
+
+
+        def add_node(context):
+            return [some_action]
+
+
+        def generate_launch_description():
+            return LaunchDescription([
+                OpaqueFunction(function=add_node),
+            ])
+
+    The callback can also accept positional or keyword arguments supplied
+    through the args and kwargs constructor parameters.
+
+    """
 
     def __init__(
         self, *,
